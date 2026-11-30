@@ -68,10 +68,10 @@ const L=(k,d)=>{try{return JSON.parse(localStorage.getItem('sc.'+k))??d}catch{re
 const S={products:L('products',[]),acts:L('acts',[]),checks:L('checks',[]),caps:L('caps',[null,null,null]).map(c=>c&&typeof c==='object'?c:null),fired:L('fired',{})};
 const save=()=>{try{for(const k in S)localStorage.setItem('sc.'+k,JSON.stringify(S[k]))}catch{}};
 const DAYS=[['MON',1],['TUE',2],['WED',3],['THU',4],['FRI',5],['SAT',6],['SUN',0]];
-const TYPES=['Rate wellbeing','Check / refill cap contents','Take water bottle'],ACTS=['Gym','Running','Hiking'],MOODS=['😞','🙁','😐','🙂','😄'];
+const ACTS=['Gym','Running','Hiking'],MOODS=['😞','🙁','😐','🙂','😄'];
 const NUT=[['Energy','kcal','kcal'],['Fat','fat','g'],['Saturated fat','sat','g'],['Carbohydrates','carb','g'],['Sugars','sug','g'],['Fiber','fib','g'],['Protein','pro','g'],['Salt','salt','g']];
 const COL=['#0f4a94','#b5d1e6','#f4a6bb'];
-const F={act:'Gym',cust:'',days:[1,2,5],type:0,time:'17:30'};
+const F={act:'Gym',cust:'',days:[1,2,5],time:'17:30'};
 let cur=null,ip=null,stream=null,scanning=false,tm;
 const I={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',bars:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',heart:'<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/>',check:'<circle cx="12" cy="12" r="10"/><path d="M8 12.5l3 3 5-6"/>',x:'<circle cx="12" cy="12" r="10"/><path d="M9 9l6 6M15 9l-6 6"/>',chev:'<path d="M9 6l6 6-6 6"/>'};
 const ico=(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
@@ -88,7 +88,7 @@ function home(){
 <div class="card"><h2>Today</h2>
 <div class="row" data-a="go" data-h="chk"><span style="color:#d9718f">${ico('heart')}</span><div><b>Wellbeing check-in</b><small>How are you feeling today?</small></div>${ico('chev')}</div>
 <div class="row" data-a="cap" data-i="${Math.max(0,S.caps.findIndex(c=>!c))}"><span class="${full?'ok':'no'}">${ico(full?'check':'x')}</span><div><b>Cap contents</b><small>${full?'All compartments are filled':'Check the compartments’ contents'}</small></div>${ico('chev')}</div>
-${today.map(a=>`<div class="row" data-a="go" data-h="plan"><b style="width:56px">${a.time}</b><div><b>${esc(a.name)}</b><small>${TYPES[a.type]}</small></div></div>`).join('')}</div>`}
+${today.map(a=>`<div class="row" data-a="go" data-h="plan"><b style="width:56px">${a.time}</b><div><b>${esc(a.name)}</b></div></div>`).join('')}</div>`}
 
 function chk(){return `<h1>How are you feeling?</h1><div class="card"><div class="chips" style="justify-content:space-between">${MOODS.map((m,i)=>`<button class="ghost" style="font-size:2.4rem" aria-label="Mood ${i+1} of 5" data-a="mood" data-i="${i}">${m}</button>`).join('')}</div></div>`}
 
@@ -115,15 +115,14 @@ function med(i){
 <div class="sticky"><button class="btn" data-a="medsave" data-i="${i}">SAVE MEDICINE</button></div>
 ${S.caps[i]?`<button class="btn alt" style="margin-top:12px" data-a="medclear" data-i="${i}">Empty this compartment</button>`:''}`}
 
-const prev=()=>`<b>${F.time||'--:--'}</b><br><small>${esc(F.act==='cust'?F.cust||'Your activity':F.act)} · ${dn(F.days)||'No days'} · ${TYPES[F.type]}</small>`;
+const prev=()=>`<b>${F.time||'--:--'}</b><br><small>${esc(F.act==='cust'?F.cust||'Your activity':F.act)} · ${dn(F.days)||'No days'}</small>`;
 function plan(){return `<h1>My planner</h1><small>Create your daily reminders.</small>
 <div class="card"><div class="lbl" style="margin-top:0">Add a new activity</div>${[...ACTS,'cust'].map(a=>`<div class="opt${F.act===a?' on':''}" data-a="act" data-v="${a}"><i></i>${a==='cust'?`<input id="cust" placeholder="Your own activity" value="${esc(F.cust)}">`:a}</div>`).join('')}
 <div class="lbl">Days</div><div class="chips">${DAYS.map(([n,v])=>`<button class="chip${F.days.includes(v)?' on':''}" data-a="day" data-v="${v}">${n}</button>`).join('')}</div>
 <div class="lbl">Time</div><input id="time" type="time" value="${F.time}">
-<div class="lbl">Reminder type</div>${TYPES.map((t,i)=>`<div class="opt${F.type===i?' on':''}" data-a="type" data-v="${i}"><i></i>${t}</div>`).join('')}
 <div class="lbl">Your reminder preview</div><div class="pv" id="pv">${prev()}</div></div>
 <div class="sticky"><button class="btn" data-a="add">ADD</button></div>
-${S.acts.length?`<div class="card"><h2>Your reminders</h2>${S.acts.map(a=>`<div class="row" style="cursor:default"><b style="width:56px">${a.time}</b><div><b>${esc(a.name)}</b><small>${dn(a.days)} · ${TYPES[a.type]}</small></div><button class="ghost" aria-label="Delete reminder" data-a="rm" data-id="${a.id}">${ico('x')}</button></div>`).join('')}</div>`:''}`}
+${S.acts.length?`<div class="card"><h2>Your reminders</h2>${S.acts.map(a=>`<div class="row" style="cursor:default"><b style="width:56px">${a.time}</b><div><b>${esc(a.name)}</b><small>${dn(a.days)}</small></div><button class="ghost" aria-label="Delete reminder" data-a="rm" data-id="${a.id}">${ico('x')}</button></div>`).join('')}</div>`:''}`}
 
 function prog(){const w=S.checks.slice(-7).reverse();return `<h1>Progress</h1><div class="card" style="display:flex;justify-content:space-around;text-align:center">${[['Products',S.products.length],['Reminders',S.acts.length],['Check-ins',S.checks.length]].map(([l,n])=>`<div><div style="font-size:2rem;font-weight:700">${n}</div><small>${l}</small></div>`).join('')}</div><div class="card"><h2>Recent check-ins</h2>${w.length?w.map(c=>`<div class="row" style="cursor:default"><span style="font-size:1.6rem">${MOODS[c.v]}</span><div><b>${new Date(c.t).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</b></div></div>`).join(''):'<small>No check-ins yet.</small>'}</div>`}
 
@@ -160,7 +159,7 @@ function tick(){
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  const n=new Date(),k=n.toDateString(),m=n.getHours()*60+n.getMinutes();
  S.acts.forEach(a=>{const[h,i]=a.time.split(':'),t=h*60+ +i;
-  if(a.days.includes(n.getDay())&&m>=t&&m-t<15&&S.fired[a.id]!==k){S.fired[a.id]=k;save();notify(a.name+' · '+a.time,TYPES[a.type],a.id+k)}})}
+  if(a.days.includes(n.getDay())&&m>=t&&m-t<15&&S.fired[a.id]!==k){S.fired[a.id]=k;save();notify(a.name,'Scheduled for '+a.time,a.id+k)}})}
 
 /* ---- actions ---- */
 const hl=()=>document.querySelectorAll('[data-a=act]').forEach(o=>o.classList.toggle('on',o.dataset.v===F.act));
@@ -176,12 +175,11 @@ const A={
  medclear:d=>{S.caps[d.i]=null;save();toast('Compartment emptied');location.hash='home'},
  act:d=>{F.act=d.v;render()},
  day:d=>{const v=+d.v;F.days=F.days.includes(v)?F.days.filter(x=>x!==v):[...F.days,v];render()},
- type:d=>{F.type=+d.v;render()},
  add:async()=>{
   const name=F.act==='cust'?F.cust.trim():F.act;
   if(!name)return toast('Name your activity');
   if(!F.days.length)return toast('Pick at least one day');
-  S.acts.push({id:Date.now(),name,days:[...F.days],time:F.time||'17:30',type:F.type});save();
+  S.acts.push({id:Date.now(),name,days:[...F.days],time:F.time||'17:30'});save();
   const ok=await askNotif();toast(ok?'Reminder added':'Reminder added — enable notifications in Settings');render()},
  rm:d=>{S.acts=S.acts.filter(a=>a.id!==+d.id);save();render()},
  notif:async()=>{await askNotif();render()},

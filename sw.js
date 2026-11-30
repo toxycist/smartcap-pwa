@@ -1,4 +1,4 @@
-const V = 'smartcap-v2', KEEP = [V, 'ext'];
+const V = 'smartcap-v3', KEEP = [V, 'ext'];
 
 // Install: precache the app shell
 self.addEventListener('install', e => {
