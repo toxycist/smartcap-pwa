@@ -77,7 +77,7 @@ const I={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z
 const ico=(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 const DROP='<svg class="ic" style="width:34px;height:34px" viewBox="0 0 24 24" fill="#2a5fa8"><path d="M12 2C9 7 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-4-8-7-13z"/></svg>';
 const dn=ds=>DAYS.filter(d=>ds.includes(d[1])).map(d=>d[0]).join(', ');
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tm);tm=setTimeout(()=>t.classList.remove('show'),2800)};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tm);tm=setTimeout(()=>t.classList.remove('show'),4500)};
 
 const wheel=()=>`<svg viewBox="0 0 200 200" class="wheel">${COL.map((c,i)=>{const p=t=>[100+94*Math.cos(t),100+94*Math.sin(t)],[x1,y1]=p(i*2.0944-1.5708+.03),[x2,y2]=p((i+1)*2.0944-1.5708-.03);return `<path d="M100 100L${x1} ${y1}A94 94 0 0 1 ${x2} ${y2}Z" fill="${c}" opacity="${S.caps[i]?1:.45}" data-a="cap" data-i="${i}"/>`}).join('')}</svg>`;
 
@@ -92,8 +92,8 @@ ${today.map(a=>`<div class="row" data-a="go" data-h="plan"><b style="width:56px"
 
 function chk(){return `<h1>How are you feeling?</h1><div class="card"><div class="chips" style="justify-content:space-between">${MOODS.map((m,i)=>`<button class="ghost" style="font-size:2.4rem" aria-label="Mood ${i+1} of 5" data-a="mood" data-i="${i}">${m}</button>`).join('')}</div></div>`}
 
-function scan(){return `<h1>Scan</h1><div class="card"><div class="row" data-a="scan"><span style="color:#111">${ico('scan')}</span><div><b>Scan a new product</b><small>Point the camera at a food barcode</small></div>${ico('chev')}</div><video id="cam" playsinline muted hidden></video>
-<div style="display:flex;gap:8px;margin-top:12px"><input id="code" inputmode="numeric" placeholder="Or type a barcode"><button class="btn" style="width:auto;padding:0 20px" data-a="find">Find</button></div></div>
+function scan(){return `<h1>Scan</h1><div class="card"><div class="row" data-a="scan"><span style="color:#111">${ico('scan')}</span><div><b>Scan a new product</b><small>Point the camera at a food barcode</small></div>${ico('chev')}</div><video id="cam" playsinline muted hidden data-a="stop"></video>
+<div style="display:flex;gap:8px;margin-top:12px"><input id="code" inputmode="numeric" placeholder="Or type a barcode"><button class="btn" style="width:auto;padding:0 20px" data-a="find">Find</button></div><button class="btn alt" style="margin-top:10px" data-a="photo">Photo of the barcode</button><input id="pic" type="file" accept="image/*" capture="environment" hidden></div>
 <div class="card"><h2>Saved food products</h2>${S.products.length?S.products.map(p=>`<div class="row" data-a="go" data-h="item/${p.code}"><div><b>${esc(p.name||p.code)}</b><small>${esc(p.brand||'Brand not provided')}${p.portion?' · '+esc(p.portion):''}</small></div>${ico('chev')}</div>`).join(''):'<small>Nothing saved yet. Try the barcode 3017620422003.</small>'}</div>`}
 
 function item(c){
@@ -129,15 +129,35 @@ function prog(){const w=S.checks.slice(-7).reverse();return `<h1>Progress</h1><d
 function sets(){const st='Notification' in window?Notification.permission:'unsupported';return `<h1>Settings</h1><div class="card"><h2>Notifications</h2><small>Permission: ${st}. Reminders fire while the app is open or active in the background.</small><div style="display:grid;gap:10px;margin-top:14px"><button class="btn" data-a="notif">Enable notifications</button><button class="btn alt" data-a="test">Send a test notification</button></div></div><div class="card"><h2>Install</h2><small>Add SmartCap to your home screen to use it like a native app, even offline.</small><button class="btn" style="margin-top:14px" data-a="install">Install app</button></div>`}
 
 /* ---- scanning & lookup ---- */
-function stopScan(){scanning=false;stream?.getTracks().forEach(t=>t.stop());stream=null}
+let zx=null;
+const FMT=['ean_13','ean_8','upc_a','upc_e'];
+const loadZX=()=>window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+const zxReader=()=>{const X=ZXing,h=new Map([[X.DecodeHintType.POSSIBLE_FORMATS,[X.BarcodeFormat.EAN_13,X.BarcodeFormat.EAN_8,X.BarcodeFormat.UPC_A,X.BarcodeFormat.UPC_E]],[X.DecodeHintType.TRY_HARDER,true]]);return new X.BrowserMultiFormatReader(h,300)};
+function stopScan(){scanning=false;zx?.reset();zx=null;stream?.getTracks().forEach(t=>t.stop());stream=null}
 async function startScan(){
- if(!('BarcodeDetector' in window))return toast('Live scanning isn’t supported in this browser — type the barcode instead');
+ if(!navigator.mediaDevices?.getUserMedia)return toast(isSecureContext?'This browser can’t open the camera — use the photo option':'The camera needs HTTPS (or localhost) — use the photo option or type the barcode');
+ const v=$('#cam');
  try{
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-  const v=$('#cam');v.srcObject=stream;v.hidden=false;await v.play();
-  const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});scanning=true;
-  (async function loop(){while(scanning){try{const r=await det.detect(v);if(r[0]){stopScan();return lookup(r[0].rawValue)}}catch{}await new Promise(r=>setTimeout(r,250))}})();
- }catch{toast('Camera unavailable — check permissions or type the barcode')}}
+  if('BarcodeDetector' in window){
+   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+   v.srcObject=stream;v.hidden=false;await v.play();
+   const det=new BarcodeDetector({formats:FMT});scanning=true;
+   (async()=>{while(scanning){try{const r=await det.detect(v);if(r[0]){stopScan();return lookup(r[0].rawValue)}}catch{}await new Promise(r=>setTimeout(r,250))}})();
+  }else{
+   toast('Starting the scanner…');await loadZX();v.hidden=false;
+   zx=zxReader();scanning=true;
+   await zx.decodeFromConstraints({video:{facingMode:'environment'}},v,r=>{if(r&&scanning){stopScan();lookup(r.getText())}});
+  }
+ }catch(e){stopScan();v.hidden=true;toast(e?.type==='error'?'Couldn’t load the scanner — check your internet connection':e?.name==='NotAllowedError'?'Camera blocked — allow camera access in your browser settings':e?.name==='NotFoundError'?'No camera found on this device':'Couldn’t start the scanner — use the photo option or type the barcode')}}
+async function readPhoto(f){
+ if(!f)return;const pic=$('#pic'),url=URL.createObjectURL(f);toast('Reading the barcode…');
+ try{
+  let code;
+  if('BarcodeDetector' in window){const r=await new BarcodeDetector({formats:FMT}).detect(await createImageBitmap(f));code=r[0]?.rawValue}
+  else{await loadZX();code=(await zxReader().decodeFromImageUrl(url)).getText()}
+  if(code)await lookup(code);else toast('No barcode found — try again closer, in better light')
+ }catch(e){toast(e?.type==='error'?'Couldn’t load the scanner — check your internet connection':'No barcode found — try again closer, in better light')}
+ finally{URL.revokeObjectURL(url);if(pic)pic.value=''}}
 async function lookup(raw){
  const code=String(raw).replace(/\D/g,'');if(code.length<8)return toast('Enter a valid barcode (8–14 digits)');
  if(S.products.some(p=>p.code===code)){location.hash='item/'+code;return}
@@ -167,6 +187,8 @@ const A={
  go:d=>location.hash=d.h,
  scan:startScan,
  find:()=>lookup($('#code').value),
+ photo:()=>$('#pic').click(),
+ stop:()=>{stopScan();$('#cam').hidden=true},
  mood:d=>{S.checks.push({t:Date.now(),v:+d.i});save();toast('Check-in saved '+MOODS[d.i]);location.hash='home'},
  cap:d=>{location.hash='med/'+d.i},
  keep:()=>{S.products.unshift(cur);save();toast('Product saved');render()},
@@ -195,6 +217,8 @@ document.addEventListener('input',e=>{
  else if(t.id==='cust'){F.cust=t.value;F.act='cust';hl()}
  else return;
  $('#pv').innerHTML=prev()});
+
+document.addEventListener('change',e=>{if(e.target.id==='pic')readPhoto(e.target.files[0])});
 
 /* ---- router & boot ---- */
 const V={home,scan,plan,prog,chk,item,med,set:sets};

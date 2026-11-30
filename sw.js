@@ -1,4 +1,4 @@
-const V = 'smartcap-v3', KEEP = [V, 'ext'];
+const V = 'smartcap-v4', KEEP = [V, 'ext'];
 
 // Install: precache the app shell
 self.addEventListener('install', e => {
@@ -15,8 +15,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET') return;
-  // Open Food Facts (API + product photos): network-first, fall back to last copy
-  if (u.hostname.endsWith('openfoodfacts.org'))
+  // Open Food Facts (API + photos) and the scanner library: network-first, fall back to last copy
+  if (u.hostname.endsWith('openfoodfacts.org') || u.hostname === 'cdn.jsdelivr.net')
     return e.respondWith(fetch(r).then(x => { const c = x.clone(); caches.open('ext').then(h => h.put(r, c)); return x; }).catch(() => caches.match(r)));
   if (u.origin !== location.origin) return;
   // App shell: network-first for pages (fresh updates), cache-first for static files
