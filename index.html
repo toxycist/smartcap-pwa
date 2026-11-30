@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SmartCap</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e1edfd">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SmartCap">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#e1edfd;--ink:#2a5fa8;--mut:#6b8fc4;--dk:#0f4a94;--pk:#f4a6bb;--ok:#3f9d4f;--no:#d4566b}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 22px) 18px 130px}
+h1{font-size:1.9rem;line-height:1.15;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+h2{font-size:1.25rem;margin-bottom:10px}
+small{color:var(--mut);font-size:.9rem}
+.date{font-size:.8rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mut)}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+.card{background:#fff;border-radius:28px;padding:20px;margin:16px 0}
+.row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #dbe6f3;cursor:pointer}
+.row:first-of-type{border-top:0}
+.row b{display:block}
+.row>div{flex:1;min-width:0}
+.ic{width:26px;height:26px;flex:none}
+.ok{color:var(--ok)}.no{color:var(--no)}
+button,input{font:inherit;color:inherit}
+.btn{width:100%;border:0;border-radius:18px;padding:14px;background:var(--dk);color:#fff;font-weight:700;letter-spacing:.04em;cursor:pointer}
+.btn.alt{background:#e8f0fb;color:var(--ink)}
+.ghost{background:none;border:0;color:inherit;cursor:pointer;padding:4px}
+input{width:100%;padding:12px 14px;border:2px solid #dbe6f3;border-radius:14px;background:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:8px 11px;border:2px solid var(--pk);border-radius:999px;background:#fff;font-size:.8rem;font-weight:700;color:#d9718f;cursor:pointer}
+.chip.on{background:var(--pk);color:#fff}
+.lbl{margin:18px 0 8px;font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#d9718f}
+.opt{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer}
+.opt i{width:20px;height:20px;border:2px solid var(--pk);border-radius:50%;flex:none}
+.opt.on i{background:var(--pk);box-shadow:inset 0 0 0 4px #fff}
+.pv{border:2px solid var(--pk);border-radius:18px;padding:12px 16px}
+.pv b{font-size:1.6rem}
+.sticky{position:sticky;bottom:100px;margin-top:12px}
+.wheel{width:min(300px,80%);display:block;margin:6px auto 12px}.wheel path{cursor:pointer}
+.leg{display:flex;gap:12px;align-items:center;padding:8px 0;cursor:pointer}.leg i{width:16px;height:16px;border-radius:50%;flex:none}
+.hero{display:flex;gap:16px;align-items:center}.hero img,.ph{width:96px;height:96px;border-radius:18px;object-fit:contain;background:#eef4fc;flex:none}
+table{width:100%;border-collapse:collapse}td{padding:7px 0;border-top:1px solid #e6eef9}td+td{text-align:right}
+.note{border:2px solid var(--dk);border-radius:20px;padding:14px 16px;color:var(--dk)}
+video{width:100%;border-radius:18px;margin-top:12px}
+nav{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:auto;background:#fff;border-radius:28px 28px 0 0;display:flex;justify-content:space-around;padding:12px 8px calc(env(safe-area-inset-bottom,0px) + 12px)}
+nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.75rem;color:#222;text-decoration:none;flex:1}
+nav a.on{color:var(--ink);font-weight:700}
+nav svg{width:28px;height:28px}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--dk);color:#fff;padding:10px 16px;border-radius:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav></nav>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const L=(k,d)=>{try{return JSON.parse(localStorage.getItem('sc.'+k))??d}catch{return d}};
+const S={products:L('products',[]),acts:L('acts',[]),checks:L('checks',[]),caps:L('caps',[null,null,null]).map(c=>c&&typeof c==='object'?c:null),fired:L('fired',{})};
+const save=()=>{try{for(const k in S)localStorage.setItem('sc.'+k,JSON.stringify(S[k]))}catch{}};
+const DAYS=[['MON',1],['TUE',2],['WED',3],['THU',4],['FRI',5],['SAT',6],['SUN',0]];
+const TYPES=['Rate wellbeing','Check / refill cap contents','Take water bottle'],ACTS=['Gym','Running','Hiking'],MOODS=['😞','🙁','😐','🙂','😄'];
+const NUT=[['Energy','kcal','kcal'],['Fat','fat','g'],['Saturated fat','sat','g'],['Carbohydrates','carb','g'],['Sugars','sug','g'],['Fiber','fib','g'],['Protein','pro','g'],['Salt','salt','g']];
+const COL=['#0f4a94','#b5d1e6','#f4a6bb'];
+const F={act:'Gym',cust:'',days:[1,2,5],type:0,time:'17:30'};
+let cur=null,ip=null,stream=null,scanning=false,tm;
+const I={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',bars:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',heart:'<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/>',check:'<circle cx="12" cy="12" r="10"/><path d="M8 12.5l3 3 5-6"/>',x:'<circle cx="12" cy="12" r="10"/><path d="M9 9l6 6M15 9l-6 6"/>',chev:'<path d="M9 6l6 6-6 6"/>'};
+const ico=(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+const DROP='<svg class="ic" style="width:34px;height:34px" viewBox="0 0 24 24" fill="#2a5fa8"><path d="M12 2C9 7 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-4-8-7-13z"/></svg>';
+const dn=ds=>DAYS.filter(d=>ds.includes(d[1])).map(d=>d[0]).join(', ');
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tm);tm=setTimeout(()=>t.classList.remove('show'),2800)};
+
+const wheel=()=>`<svg viewBox="0 0 200 200" class="wheel">${COL.map((c,i)=>{const p=t=>[100+94*Math.cos(t),100+94*Math.sin(t)],[x1,y1]=p(i*2.0944-1.5708+.03),[x2,y2]=p((i+1)*2.0944-1.5708-.03);return `<path d="M100 100L${x1} ${y1}A94 94 0 0 1 ${x2} ${y2}Z" fill="${c}" opacity="${S.caps[i]?1:.45}" data-a="cap" data-i="${i}"/>`}).join('')}</svg>`;
+
+function home(){
+ const d=new Date(),today=S.acts.filter(a=>a.days.includes(d.getDay())).sort((a,b)=>a.time.localeCompare(b.time)),full=S.caps.every(Boolean);
+ return `<div class="top"><div><div class="date">${d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div><h1>${DROP}Hello, start your day</h1></div><button class="ghost" aria-label="Settings" data-a="go" data-h="set">${ico('gear')}</button></div>
+<div class="card"><h2>My SmartCap</h2>${wheel()}${S.caps.map((c,i)=>`<div class="leg" data-a="cap" data-i="${i}"><i style="background:${COL[i]}"></i><div><b>Compartment ${i+1}</b><small>${c?esc(c.name)+(c.dose?' · '+esc(c.dose):''):'Empty — tap to add a medicine'}</small></div></div>`).join('')}</div>
+<div class="card"><h2>Today</h2>
+<div class="row" data-a="go" data-h="chk"><span style="color:#d9718f">${ico('heart')}</span><div><b>Wellbeing check-in</b><small>How are you feeling today?</small></div>${ico('chev')}</div>
+<div class="row" data-a="cap" data-i="${Math.max(0,S.caps.findIndex(c=>!c))}"><span class="${full?'ok':'no'}">${ico(full?'check':'x')}</span><div><b>Cap contents</b><small>${full?'All compartments are filled':'Check the compartments’ contents'}</small></div>${ico('chev')}</div>
+${today.map(a=>`<div class="row" data-a="go" data-h="plan"><b style="width:56px">${a.time}</b><div><b>${esc(a.name)}</b><small>${TYPES[a.type]}</small></div></div>`).join('')}</div>`}
+
+function chk(){return `<h1>How are you feeling?</h1><div class="card"><div class="chips" style="justify-content:space-between">${MOODS.map((m,i)=>`<button class="ghost" style="font-size:2.4rem" aria-label="Mood ${i+1} of 5" data-a="mood" data-i="${i}">${m}</button>`).join('')}</div></div>`}
+
+function scan(){return `<h1>Scan</h1><div class="card"><div class="row" data-a="scan"><span style="color:#111">${ico('scan')}</span><div><b>Scan a new product</b><small>Point the camera at a food barcode</small></div>${ico('chev')}</div><video id="cam" playsinline muted hidden></video>
+<div style="display:flex;gap:8px;margin-top:12px"><input id="code" inputmode="numeric" placeholder="Or type a barcode"><button class="btn" style="width:auto;padding:0 20px" data-a="find">Find</button></div></div>
+<div class="card"><h2>Saved food products</h2>${S.products.length?S.products.map(p=>`<div class="row" data-a="go" data-h="item/${p.code}"><div><b>${esc(p.name||p.code)}</b><small>${esc(p.brand||'Brand not provided')}${p.portion?' · '+esc(p.portion):''}</small></div>${ico('chev')}</div>`).join(''):'<small>Nothing saved yet. Try the barcode 3017620422003.</small>'}</div>`}
+
+function item(c){
+ const p=S.products.find(x=>x.code===c)||(cur&&cur.code===c?cur:null);if(!p)return scan();
+ const saved=S.products.some(x=>x.code===c),r=(l,v)=>`<div class="row" style="cursor:default;align-items:flex-start"><div><b>${l}</b>${v?`<small style="display:block;color:#3b5f8f">${esc(v)}</small>`:''}</div><span class="${v?'ok':'no'}">${ico(v?'check':'x')}</span></div>`;
+ return `<div class="card"><div class="hero">${p.img?`<img src="${esc(p.img)}" alt="">`:'<div class="ph"></div>'}<div><h2 style="margin:0">${esc(p.name||'Unnamed product')}</h2><small>${esc(p.brand||'Brand not provided')}</small></div></div></div>
+<div class="card">${r('Product name',p.name)}${r('Ingredients',p.ing)}${r('Portion size',p.portion)}${r('Usage instructions',p.use)}${r('Warnings',p.warn)}</div>
+<div class="card"><h2>Nutrition facts</h2><small>Per 100 g</small><table>${NUT.map(([l,k,u])=>`<tr><td>${l}</td><td>${p.nut[k]==null?'—':Math.round(p.nut[k]*10)/10+' '+u}</td></tr>`).join('')}</table></div>
+<div class="note"><b>ⓘ IMPORTANT</b><br>Not all information was provided by the manufacturer. Missing data won’t be filled in automatically.</div>
+<div class="card">${saved?`<button class="btn alt" data-a="del" data-c="${c}">Remove product</button>`:`<button class="btn" data-a="keep" data-c="${c}">SAVE PRODUCT</button>`}</div>`}
+
+function med(i){
+ if(!(i>=0&&i<3))return home();
+ const c=S.caps[i]||{};
+ return `<h1><span style="width:18px;height:18px;border-radius:50%;background:${COL[i]};flex:none"></span>Compartment ${+i+1}</h1><small>Medicine stored in this part of your SmartCap.</small>
+<div class="card"><div class="lbl" style="margin-top:0">Medicine name</div><input id="mn" placeholder="e.g. Paracetamol" value="${esc(c.name)}">
+<div class="lbl">Dose</div><input id="md" placeholder="e.g. 1 tablet, 500 mg" value="${esc(c.dose)}">
+<div class="lbl">Notes</div><input id="mo" placeholder="e.g. After dinner, with water" value="${esc(c.note)}"></div>
+<div class="sticky"><button class="btn" data-a="medsave" data-i="${i}">SAVE MEDICINE</button></div>
+${S.caps[i]?`<button class="btn alt" style="margin-top:12px" data-a="medclear" data-i="${i}">Empty this compartment</button>`:''}`}
+
+const prev=()=>`<b>${F.time||'--:--'}</b><br><small>${esc(F.act==='cust'?F.cust||'Your activity':F.act)} · ${dn(F.days)||'No days'} · ${TYPES[F.type]}</small>`;
+function plan(){return `<h1>My planner</h1><small>Create your daily reminders.</small>
+<div class="card"><div class="lbl" style="margin-top:0">Add a new activity</div>${[...ACTS,'cust'].map(a=>`<div class="opt${F.act===a?' on':''}" data-a="act" data-v="${a}"><i></i>${a==='cust'?`<input id="cust" placeholder="Your own activity" value="${esc(F.cust)}">`:a}</div>`).join('')}
+<div class="lbl">Days</div><div class="chips">${DAYS.map(([n,v])=>`<button class="chip${F.days.includes(v)?' on':''}" data-a="day" data-v="${v}">${n}</button>`).join('')}</div>
+<div class="lbl">Time</div><input id="time" type="time" value="${F.time}">
+<div class="lbl">Reminder type</div>${TYPES.map((t,i)=>`<div class="opt${F.type===i?' on':''}" data-a="type" data-v="${i}"><i></i>${t}</div>`).join('')}
+<div class="lbl">Your reminder preview</div><div class="pv" id="pv">${prev()}</div></div>
+<div class="sticky"><button class="btn" data-a="add">ADD</button></div>
+${S.acts.length?`<div class="card"><h2>Your reminders</h2>${S.acts.map(a=>`<div class="row" style="cursor:default"><b style="width:56px">${a.time}</b><div><b>${esc(a.name)}</b><small>${dn(a.days)} · ${TYPES[a.type]}</small></div><button class="ghost" aria-label="Delete reminder" data-a="rm" data-id="${a.id}">${ico('x')}</button></div>`).join('')}</div>`:''}`}
+
+function prog(){const w=S.checks.slice(-7).reverse();return `<h1>Progress</h1><div class="card" style="display:flex;justify-content:space-around;text-align:center">${[['Products',S.products.length],['Reminders',S.acts.length],['Check-ins',S.checks.length]].map(([l,n])=>`<div><div style="font-size:2rem;font-weight:700">${n}</div><small>${l}</small></div>`).join('')}</div><div class="card"><h2>Recent check-ins</h2>${w.length?w.map(c=>`<div class="row" style="cursor:default"><span style="font-size:1.6rem">${MOODS[c.v]}</span><div><b>${new Date(c.t).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</b></div></div>`).join(''):'<small>No check-ins yet.</small>'}</div>`}
+
+function sets(){const st='Notification' in window?Notification.permission:'unsupported';return `<h1>Settings</h1><div class="card"><h2>Notifications</h2><small>Permission: ${st}. Reminders fire while the app is open or active in the background.</small><div style="display:grid;gap:10px;margin-top:14px"><button class="btn" data-a="notif">Enable notifications</button><button class="btn alt" data-a="test">Send a test notification</button></div></div><div class="card"><h2>Install</h2><small>Add SmartCap to your home screen to use it like a native app, even offline.</small><button class="btn" style="margin-top:14px" data-a="install">Install app</button></div>`}
+
+/* ---- scanning & lookup ---- */
+function stopScan(){scanning=false;stream?.getTracks().forEach(t=>t.stop());stream=null}
+async function startScan(){
+ if(!('BarcodeDetector' in window))return toast('Live scanning isn’t supported in this browser — type the barcode instead');
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  const v=$('#cam');v.srcObject=stream;v.hidden=false;await v.play();
+  const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});scanning=true;
+  (async function loop(){while(scanning){try{const r=await det.detect(v);if(r[0]){stopScan();return lookup(r[0].rawValue)}}catch{}await new Promise(r=>setTimeout(r,250))}})();
+ }catch{toast('Camera unavailable — check permissions or type the barcode')}}
+async function lookup(raw){
+ const code=String(raw).replace(/\D/g,'');if(code.length<8)return toast('Enter a valid barcode (8–14 digits)');
+ if(S.products.some(p=>p.code===code)){location.hash='item/'+code;return}
+ toast('Looking up '+code+'…');
+ try{
+  const j=await(await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,brands,image_front_url,ingredients_text,serving_size,nutriments,allergens_tags,traces,preparation,conservation_conditions,other_information,warning')).json();
+  if(j.status!==1)return toast('Product not found in Open Food Facts');
+  const p=j.product,n=p.nutriments||{},al=(p.allergens_tags||[]).map(a=>a.replace(/^\w+:/,'')).join(', ');
+  cur={code,name:p.product_name||'',brand:p.brands||'',img:p.image_front_url||'',ing:p.ingredients_text||'',portion:p.serving_size||'',use:p.preparation||p.conservation_conditions||p.other_information||'',
+   warn:[p.warning,al&&'Allergens: '+al,p.traces&&'May contain: '+String(p.traces).replace(/\b\w\w:/g,'')].filter(Boolean).join(' · '),
+   nut:{kcal:n['energy-kcal_100g'],fat:n.fat_100g,sat:n['saturated-fat_100g'],carb:n.carbohydrates_100g,sug:n.sugars_100g,fib:n.fiber_100g,pro:n.proteins_100g,salt:n.salt_100g}};
+  location.hash='item/'+code;render();
+ }catch{toast('You’re offline — saved products still work')}}
+
+/* ---- notifications ---- */
+async function askNotif(){if(!('Notification' in window))return false;if(Notification.permission==='default')await Notification.requestPermission();return Notification.permission==='granted'}
+async function notify(title,body,tag){const reg=await navigator.serviceWorker?.getRegistration(),o={body,tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png'};reg?reg.showNotification(title,o):new Notification(title,o)}
+function tick(){
+ if(!('Notification' in window)||Notification.permission!=='granted')return;
+ const n=new Date(),k=n.toDateString(),m=n.getHours()*60+n.getMinutes();
+ S.acts.forEach(a=>{const[h,i]=a.time.split(':'),t=h*60+ +i;
+  if(a.days.includes(n.getDay())&&m>=t&&m-t<15&&S.fired[a.id]!==k){S.fired[a.id]=k;save();notify(a.name+' · '+a.time,TYPES[a.type],a.id+k)}})}
+
+/* ---- actions ---- */
+const hl=()=>document.querySelectorAll('[data-a=act]').forEach(o=>o.classList.toggle('on',o.dataset.v===F.act));
+const A={
+ go:d=>location.hash=d.h,
+ scan:startScan,
+ find:()=>lookup($('#code').value),
+ mood:d=>{S.checks.push({t:Date.now(),v:+d.i});save();toast('Check-in saved '+MOODS[d.i]);location.hash='home'},
+ cap:d=>{location.hash='med/'+d.i},
+ keep:()=>{S.products.unshift(cur);save();toast('Product saved');render()},
+ del:d=>{S.products=S.products.filter(p=>p.code!==d.c);save();location.hash='scan'},
+ medsave:d=>{const n=$('#mn').value.trim();if(!n)return toast('Enter the medicine name');S.caps[d.i]={name:n,dose:$('#md').value.trim(),note:$('#mo').value.trim()};save();toast('Medicine saved');location.hash='home'},
+ medclear:d=>{S.caps[d.i]=null;save();toast('Compartment emptied');location.hash='home'},
+ act:d=>{F.act=d.v;render()},
+ day:d=>{const v=+d.v;F.days=F.days.includes(v)?F.days.filter(x=>x!==v):[...F.days,v];render()},
+ type:d=>{F.type=+d.v;render()},
+ add:async()=>{
+  const name=F.act==='cust'?F.cust.trim():F.act;
+  if(!name)return toast('Name your activity');
+  if(!F.days.length)return toast('Pick at least one day');
+  S.acts.push({id:Date.now(),name,days:[...F.days],time:F.time||'17:30',type:F.type});save();
+  const ok=await askNotif();toast(ok?'Reminder added':'Reminder added — enable notifications in Settings');render()},
+ rm:d=>{S.acts=S.acts.filter(a=>a.id!==+d.id);save();render()},
+ notif:async()=>{await askNotif();render()},
+ test:async()=>{(await askNotif())?notify('SmartCap','Notifications are working','test'):toast('Notifications are blocked or unsupported')},
+ install:()=>ip?(ip.prompt(),ip=null):toast('Use your browser menu → Add to Home Screen')
+};
+document.addEventListener('click',e=>{
+ if(e.target.id==='cust'){F.act='cust';hl();$('#pv').innerHTML=prev();return}
+ const t=e.target.closest('[data-a]');if(t)A[t.dataset.a]?.(t.dataset)});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='time')F.time=t.value;
+ else if(t.id==='cust'){F.cust=t.value;F.act='cust';hl()}
+ else return;
+ $('#pv').innerHTML=prev()});
+
+/* ---- router & boot ---- */
+const V={home,scan,plan,prog,chk,item,med,set:sets};
+function render(){
+ const[v,a]=(location.hash.slice(1)||'home').split('/'),tab={item:'scan',chk:'home',med:'home',set:'home'}[v]||(V[v]?v:'home');
+ stopScan();$('#app').innerHTML=(V[v]||home)(a);
+ document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('on',x.dataset.t===tab))}
+$('nav').innerHTML=[['home','Home','home'],['scan','Scan','scan'],['plan','Planner','cal'],['prog','Progress','bars']].map(([h,l,i])=>`<a href="#${h}" data-t="${h}">${ico(i,'')}${l}</a>`).join('');
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e});
+document.addEventListener('visibilitychange',tick);setInterval(tick,20000);
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+render();tick();
+</script>
+</body>
+</html>
